@@ -1,12 +1,16 @@
+
 class Node:
-    """A node in a singly linked list."""
+    """A node in a doubly linked list."""
 
     def __init__(self, data):
         self.data = data
+        self.prev = None
         self.next = None
-class LinkedList:
+
+
+class DoublyLinkedList:
     """
-    Singly Linked List implementation.
+    Doubly Linked List implementation.
 
     Supports insertion, deletion, searching, traversal,
     reversal, and advanced linked list algorithms.
@@ -24,7 +28,7 @@ class LinkedList:
     # ==========================================
 
     def is_empty(self):
-        """Check whether the linked list is empty."""
+        """Check whether the list is empty."""
         return self.head is None
 
     def length(self):
@@ -38,7 +42,7 @@ class LinkedList:
         self.size = 0
 
     def _validate_index(self, index, allow_end=False):
-        """Validate an index for insertion or access."""
+        """Validate an index."""
         if not isinstance(index, int) or isinstance(index, bool):
             raise TypeError("Index must be an integer")
 
@@ -46,6 +50,25 @@ class LinkedList:
 
         if index < 0 or index > maximum:
             raise IndexError("Index out of range")
+
+    def _get_node(self, index):
+        """Return the node at an index."""
+        self._validate_index(index)
+
+        # Traverse from the closest end.
+        if index < self.size // 2:
+            current = self.head
+
+            for _ in range(index):
+                current = current.next
+
+        else:
+            current = self.tail
+
+            for _ in range(self.size - 1 - index):
+                current = current.prev
+
+        return current
 
     # ==========================================
     # 2. INSERTION OPERATIONS
@@ -55,11 +78,13 @@ class LinkedList:
         """Insert a node at the beginning. O(1)."""
         new_node = Node(data)
 
-        new_node.next = self.head
-        self.head = new_node
-
-        if self.tail is None:
+        if self.is_empty():
+            self.head = new_node
             self.tail = new_node
+        else:
+            new_node.next = self.head
+            self.head.prev = new_node
+            self.head = new_node
 
         self.size += 1
 
@@ -71,13 +96,14 @@ class LinkedList:
             self.head = new_node
             self.tail = new_node
         else:
+            new_node.prev = self.tail
             self.tail.next = new_node
             self.tail = new_node
 
         self.size += 1
 
     def insert_at(self, data, index):
-        """Insert a node at a specified index. O(n)."""
+        """Insert a node at a specified index."""
         self._validate_index(index, allow_end=True)
 
         if index == 0:
@@ -88,14 +114,16 @@ class LinkedList:
             self.insert_at_end(data)
             return
 
+        current = self._get_node(index)
         new_node = Node(data)
-        current = self.head
 
-        for _ in range(index - 1):
-            current = current.next
+        previous = current.prev
 
-        new_node.next = current.next
-        current.next = new_node
+        new_node.prev = previous
+        new_node.next = current
+
+        previous.next = new_node
+        current.prev = new_node
 
         self.size += 1
 
@@ -109,17 +137,20 @@ class LinkedList:
             return None
 
         deleted_data = self.head.data
-        self.head = self.head.next
+
+        if self.head == self.tail:
+            self.head = None
+            self.tail = None
+        else:
+            self.head = self.head.next
+            self.head.prev = None
 
         self.size -= 1
-
-        if self.head is None:
-            self.tail = None
 
         return deleted_data
 
     def delete_last(self):
-        """Delete the last node. O(n)."""
+        """Delete the last node. O(1)."""
         if self.is_empty():
             return None
 
@@ -129,36 +160,30 @@ class LinkedList:
             self.head = None
             self.tail = None
         else:
-            current = self.head
-
-            while current.next != self.tail:
-                current = current.next
-
-            current.next = None
-            self.tail = current
+            self.tail = self.tail.prev
+            self.tail.next = None
 
         self.size -= 1
+
         return deleted_data
 
     def delete_value(self, data):
         """Delete the first occurrence of a value. O(n)."""
-        if self.is_empty():
-            return False
-
-        if self.head.data == data:
-            self.delete_first()
-            return True
-
         current = self.head
 
-        while current.next is not None:
-            if current.next.data == data:
-                deleted_node = current.next
+        while current is not None:
+            if current.data == data:
 
-                current.next = deleted_node.next
+                if current == self.head:
+                    self.delete_first()
+                    return True
 
-                if deleted_node == self.tail:
-                    self.tail = current
+                if current == self.tail:
+                    self.delete_last()
+                    return True
+
+                current.prev.next = current.next
+                current.next.prev = current.prev
 
                 self.size -= 1
                 return True
@@ -168,63 +193,43 @@ class LinkedList:
         return False
 
     def delete_at(self, index):
-        """Delete a node at a specified index. O(n)."""
+        """Delete a node at a specified index."""
         self._validate_index(index)
 
         if index == 0:
             return self.delete_first()
 
-        current = self.head
+        if index == self.size - 1:
+            return self.delete_last()
 
-        for _ in range(index - 1):
-            current = current.next
+        current = self._get_node(index)
 
-        deleted_node = current.next
-        current.next = deleted_node.next
-
-        if deleted_node == self.tail:
-            self.tail = current
+        current.prev.next = current.next
+        current.next.prev = current.prev
 
         self.size -= 1
-        return deleted_node.data
+
+        return current.data
 
     # ==========================================
     # 4. ACCESS OPERATIONS
     # ==========================================
 
     def get(self, index):
-        """Get the value at a specified index. O(n)."""
-        self._validate_index(index)
-
-        current = self.head
-
-        for _ in range(index):
-            current = current.next
-
-        return current.data
+        """Get the value at an index."""
+        return self._get_node(index).data
 
     def get_first(self):
         """Return the first element."""
-        if self.is_empty():
-            return None
-
-        return self.head.data
+        return None if self.is_empty() else self.head.data
 
     def get_last(self):
         """Return the last element."""
-        if self.is_empty():
-            return None
-
-        return self.tail.data
+        return None if self.is_empty() else self.tail.data
 
     def update(self, index, data):
-        """Update the value at a specified index."""
-        self._validate_index(index)
-
-        current = self.head
-
-        for _ in range(index):
-            current = current.next
+        """Update the value at an index."""
+        current = self._get_node(index)
 
         old_data = current.data
         current.data = data
@@ -236,7 +241,7 @@ class LinkedList:
     # ==========================================
 
     def search(self, data):
-        """Check whether a value exists. O(n)."""
+        """Check whether a value exists."""
         current = self.head
 
         while current is not None:
@@ -279,7 +284,7 @@ class LinkedList:
     # ==========================================
 
     def display(self):
-        """Display all nodes."""
+        """Display nodes from head to tail."""
         current = self.head
         values = []
 
@@ -287,7 +292,18 @@ class LinkedList:
             values.append(str(current.data))
             current = current.next
 
-        print(" -> ".join(values) + " -> None")
+        print("None <-> " + " <-> ".join(values) + " <-> None")
+
+    def display_reverse(self):
+        """Display nodes from tail to head."""
+        current = self.tail
+        values = []
+
+        while current is not None:
+            values.append(str(current.data))
+            current = current.prev
+
+        print("None <-> " + " <-> ".join(values) + " <-> None")
 
     def to_list(self):
         """Convert linked list into a Python list."""
@@ -300,8 +316,19 @@ class LinkedList:
 
         return result
 
+    def to_reverse_list(self):
+        """Convert linked list into a reversed Python list."""
+        result = []
+        current = self.tail
+
+        while current is not None:
+            result.append(current.data)
+            current = current.prev
+
+        return result
+
     def find_middle(self):
-        """Find the middle node using slow and fast pointers."""
+        """Find middle node using slow and fast pointers."""
         if self.is_empty():
             return None
 
@@ -315,58 +342,58 @@ class LinkedList:
         return slow.data
 
     def find_nth_from_end(self, n):
-        """Find the nth node from the end. n is 1-based."""
+        """Find nth node from the end. n is 1-based."""
+        if not isinstance(n, int) or isinstance(n, bool):
+            raise TypeError("n must be an integer")
+
         if n <= 0 or n > self.size:
             raise IndexError("Invalid position")
 
-        slow = self.head
-        fast = self.head
+        current = self.tail
 
-        for _ in range(n):
-            fast = fast.next
+        for _ in range(n - 1):
+            current = current.prev
 
-        while fast is not None:
-            slow = slow.next
-            fast = fast.next
-
-        return slow.data
+        return current.data
 
     # ==========================================
     # 7. REVERSAL OPERATIONS
     # ==========================================
 
     def reverse(self):
-        """Reverse the linked list iteratively. O(n)."""
-        previous = None
+        """Reverse the list iteratively. O(n)."""
         current = self.head
 
-        self.tail = self.head
-
         while current is not None:
-            next_node = current.next
+            # Exchange previous and next pointers.
+            current.prev, current.next = (
+                current.next,
+                current.prev
+            )
 
-            current.next = previous
+            # Move using the original next pointer.
+            current = current.prev
 
-            previous = current
-            current = next_node
-
-        self.head = previous
+        self.head, self.tail = self.tail, self.head
 
     def reverse_recursive(self):
-        """Reverse the linked list recursively."""
+        """Reverse the list recursively."""
 
-        def reverse_helper(current, previous):
+        def reverse_helper(current):
             if current is None:
-                return previous
+                return
 
-            next_node = current.next
-            current.next = previous
+            current.prev, current.next = (
+                current.next,
+                current.prev
+            )
 
-            return reverse_helper(next_node, current)
+            # After swapping, prev points to original next.
+            reverse_helper(current.prev)
 
-        if self.head is not None:
-            self.tail = self.head
-            self.head = reverse_helper(self.head, None)
+        reverse_helper(self.head)
+
+        self.head, self.tail = self.tail, self.head
 
     # ==========================================
     # 8. DUPLICATE OPERATIONS
@@ -376,28 +403,34 @@ class LinkedList:
         """Remove duplicate values using a set. O(n) average."""
         seen = set()
         current = self.head
-        previous = None
 
         while current is not None:
+            next_node = current.next
+
             if current.data in seen:
-                previous.next = current.next
 
-                if current == self.tail:
-                    self.tail = previous
+                if current == self.head:
+                    self.delete_first()
 
-                self.size -= 1
+                elif current == self.tail:
+                    self.delete_last()
+
+                else:
+                    current.prev.next = current.next
+                    current.next.prev = current.prev
+                    self.size -= 1
+
             else:
                 seen.add(current.data)
-                previous = current
 
-            current = current.next
+            current = next_node
 
     # ==========================================
     # 9. CYCLE DETECTION OPERATIONS
     # ==========================================
 
     def has_cycle(self):
-        """Detect a cycle using Floyd's algorithm. O(n)."""
+        """Detect a cycle using Floyd's algorithm."""
         slow = self.head
         fast = self.head
 
@@ -411,7 +444,7 @@ class LinkedList:
         return False
 
     def find_cycle_start(self):
-        """Return the node where a cycle begins, or None."""
+        """Return the node where a cycle begins."""
         slow = self.head
         fast = self.head
 
@@ -431,7 +464,7 @@ class LinkedList:
         return None
 
     def remove_cycle(self):
-        """Remove a cycle and restore a normal linked list."""
+        """Remove a cycle and restore the list."""
         cycle_start = self.find_cycle_start()
 
         if cycle_start is None:
@@ -445,13 +478,18 @@ class LinkedList:
         current.next = None
         self.tail = current
 
-        # Recalculate size after removing the cycle.
+        # Recalculate previous pointers and size.
         self.size = 0
         current = self.head
+        previous = None
 
         while current is not None:
-            self.size += 1
+            current.prev = previous
+            previous = current
             current = current.next
+            self.size += 1
+
+        self.tail = previous
 
         return True
 
@@ -460,100 +498,97 @@ class LinkedList:
     # ==========================================
 
     def is_palindrome(self):
-        """Check whether the linked list is a palindrome."""
-        if self.is_empty() or self.head.next is None:
+        """Check palindrome using both ends. O(n)."""
+        if self.size <= 1:
             return True
 
-        slow = self.head
-        fast = self.head
-
-        while fast.next is not None and fast.next.next is not None:
-            slow = slow.next
-            fast = fast.next.next
-
-        second_half = slow.next
-
-        # Reverse second half.
-        previous = None
-        current = second_half
-
-        while current is not None:
-            next_node = current.next
-            current.next = previous
-            previous = current
-            current = next_node
-
-        slow.next = previous
-
-        # Compare both halves.
         left = self.head
-        right = previous
-        result = True
+        right = self.tail
 
-        while right is not None:
+        for _ in range(self.size // 2):
             if left.data != right.data:
-                result = False
-                break
+                return False
 
             left = left.next
-            right = right.next
+            right = right.prev
 
-        # Restore original linked list.
-        current = previous
-        previous = None
-
-        while current is not None:
-            next_node = current.next
-            current.next = previous
-            previous = current
-            current = next_node
-
-        slow.next = previous
-
-        return result
+        return True
 
     # ==========================================
     # 11. NODE SWAPPING
     # ==========================================
 
     def swap_nodes(self, x, y):
-        """Swap nodes containing values x and y without swapping data."""
+        """Swap nodes containing x and y without swapping data."""
         if x == y:
-            return True
+            return self.search(x)
 
-        prev_x = None
-        curr_x = self.head
+        node_x = self.head
+        node_y = self.head
 
-        while curr_x is not None and curr_x.data != x:
-            prev_x = curr_x
-            curr_x = curr_x.next
+        while node_x is not None and node_x.data != x:
+            node_x = node_x.next
 
-        prev_y = None
-        curr_y = self.head
+        while node_y is not None and node_y.data != y:
+            node_y = node_y.next
 
-        while curr_y is not None and curr_y.data != y:
-            prev_y = curr_y
-            curr_y = curr_y.next
-
-        if curr_x is None or curr_y is None:
+        if node_x is None or node_y is None:
             return False
 
-        if prev_x is not None:
-            prev_x.next = curr_y
+        # Ensure node_x comes before node_y when adjacent.
+        if node_y.next == node_x:
+            node_x, node_y = node_y, node_x
+
+        # Adjacent nodes.
+        if node_x.next == node_y:
+            before = node_x.prev
+            after = node_y.next
+
+            if before:
+                before.next = node_y
+            else:
+                self.head = node_y
+
+            if after:
+                after.prev = node_x
+            else:
+                self.tail = node_x
+
+            node_y.prev = before
+            node_y.next = node_x
+
+            node_x.prev = node_y
+            node_x.next = after
+
+            return True
+
+        # Non-adjacent nodes.
+        prev_x = node_x.prev
+        next_x = node_x.next
+
+        prev_y = node_y.prev
+        next_y = node_y.next
+
+        if prev_x:
+            prev_x.next = node_y
         else:
-            self.head = curr_y
+            self.head = node_y
 
-        if prev_y is not None:
-            prev_y.next = curr_x
+        if next_x:
+            next_x.prev = node_y
+
+        if prev_y:
+            prev_y.next = node_x
         else:
-            self.head = curr_x
+            self.head = node_x
 
-        curr_x.next, curr_y.next = curr_y.next, curr_x.next
+        if next_y:
+            next_y.prev = node_x
+        else:
+            self.tail = node_x
 
-        if curr_x == self.tail:
-            self.tail = curr_y
-        elif curr_y == self.tail:
-            self.tail = curr_x
+        node_x.prev, node_x.next = prev_y, next_y
+        node_y.prev, node_y.next = prev_x, next_x
 
         return True
 
@@ -571,55 +606,35 @@ class LinkedList:
         if k == 0:
             return
 
-        new_tail_index = self.size - k - 1
-        new_tail = self.head
-
-        for _ in range(new_tail_index):
-            new_tail = new_tail.next
-
+        new_tail = self._get_node(self.size - k - 1)
         new_head = new_tail.next
 
+        # Connect old tail with old head.
         self.tail.next = self.head
+        self.head.prev = self.tail
+
+        # Break at new tail.
+        new_tail.next = None
+        new_head.prev = None
 
         self.head = new_head
         self.tail = new_tail
-        self.tail.next = None
 
     # ==========================================
     # 13. REMOVE NTH FROM END
     # ==========================================
 
     def remove_nth_from_end(self, n):
-        """Remove the nth node from the end. n is 1-based."""
+        """Remove nth node from the end. n is 1-based."""
+        if not isinstance(n, int) or isinstance(n, bool):
+            raise TypeError("n must be an integer")
+
         if n <= 0 or n > self.size:
             raise IndexError("Invalid position")
 
-        dummy = Node(None)
-        dummy.next = self.head
+        index = self.size - n
 
-        slow = dummy
-        fast = dummy
-
-        for _ in range(n):
-            fast = fast.next
-
-        while fast.next is not None:
-            slow = slow.next
-            fast = fast.next
-
-        deleted_node = slow.next
-        slow.next = deleted_node.next
-
-        if deleted_node == self.tail:
-            self.tail = None if slow == dummy else slow
-
-        self.head = dummy.next
-        self.size -= 1
-
-        if self.size == 0:
-            self.tail = None
-
-        return deleted_node.data
+        return self.delete_at(index)
 
     # ==========================================
     # 14. PARTITION
@@ -630,81 +645,92 @@ class LinkedList:
         Rearrange nodes:
         Values less than pivot first,
         followed by values greater than or equal to pivot.
+
         Preserves relative order.
         """
-        less_dummy = Node(None)
-        greater_dummy = Node(None)
+        less_head = None
+        less_tail = None
 
-        less_tail = less_dummy
-        greater_tail = greater_dummy
+        greater_head = None
+        greater_tail = None
 
         current = self.head
 
         while current is not None:
             next_node = current.next
+
+            # Detach current node.
+            current.prev = None
             current.next = None
 
             if current.data < pivot:
-                less_tail.next = current
-                less_tail = current
+
+                if less_head is None:
+                    less_head = current
+                    less_tail = current
+                else:
+                    less_tail.next = current
+                    current.prev = less_tail
+                    less_tail = current
+
             else:
-                greater_tail.next = current
-                greater_tail = current
+
+                if greater_head is None:
+                    greater_head = current
+                    greater_tail = current
+                else:
+                    greater_tail.next = current
+                    current.prev = greater_tail
+                    greater_tail = current
 
             current = next_node
 
-        less_tail.next = greater_dummy.next
+        # Join both partitions.
+        if less_tail is not None:
+            less_tail.next = greater_head
 
-        self.head = (
-            less_dummy.next
-            if less_dummy.next is not None
-            else greater_dummy.next
-        )
+        if greater_head is not None:
+            greater_head.prev = less_tail
 
-        self.tail = (
-            greater_tail
-            if greater_dummy.next is not None
-            else less_tail
-        )
-
-        if self.tail is not None:
-            self.tail.next = None
+        self.head = less_head if less_head is not None else greater_head
+        self.tail = greater_tail if greater_tail is not None else less_tail
 
     # ==========================================
     # 15. SORTING
     # ==========================================
 
     def sort(self):
-        """Sort the linked list using merge sort. O(n log n)."""
-
-        def get_middle(head):
-            slow = head
-            fast = head.next
-
-            while fast is not None and fast.next is not None:
-                slow = slow.next
-                fast = fast.next.next
-
-            return slow
+        """Sort using merge sort. O(n log n)."""
 
         def merge(left, right):
             dummy = Node(None)
             tail = dummy
 
             while left is not None and right is not None:
+
                 if left.data <= right.data:
-                    tail.next = left
+                    selected = left
                     left = left.next
                 else:
-                    tail.next = right
+                    selected = right
                     right = right.next
 
-                tail = tail.next
+                tail.next = selected
+                selected.prev = tail if tail != dummy else None
+                tail = selected
 
-            tail.next = left if left is not None else right
+            remaining = left if left is not None else right
 
-            while tail.next is not None:
-                tail = tail.next
+            while remaining is not None:
+                next_node = remaining.next
+
+                tail.next = remaining
+                remaining.prev = tail if tail != dummy else None
+
+                tail = remaining
+                remaining = next_node
+
+            tail.next = None
 
             return dummy.next, tail
 
@@ -712,9 +738,18 @@ class LinkedList:
             if head is None or head.next is None:
                 return head, head
 
-            middle = get_middle(head)
-            right_head = middle.next
-            middle.next = None
+            slow = head
+            fast = head.next
+
+            while fast is not None and fast.next is not None:
+                slow = slow.next
+                fast = fast.next.next
+
+            right_head = slow.next
+            slow.next = None
+
+            if right_head is not None:
+                right_head.prev = None
 
             left, _ = merge_sort(head)
             right, _ = merge_sort(right_head)
@@ -726,12 +761,24 @@ class LinkedList:
 
         self.head, self.tail = merge_sort(self.head)
 
+        if self.head is not None:
+            self.head.prev = None
+
+        if self.tail is not None:
+            self.tail.next = None
+
     # ==========================================
-    # 16. STRING REPRESENTATION 
+    # 16. STRING REPRESENTATION
     # ==========================================
 
     def __str__(self):
-        return " -> ".join(map(str, self.to_list())) + " -> None"
+        return (
+            "None <-> "
+            + " <-> ".join(map(str, self.to_list()))
+            + " <-> None"
+        )
 
     def __repr__(self):
-        return f"LinkedList({self.to_list()})"
+        return f"DoublyLinkedList({self.to_list()})"
+
+
